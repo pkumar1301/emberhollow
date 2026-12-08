@@ -67,8 +67,12 @@
   <dialog id="story" aria-labelledby="storyTitle"><div id="storyContent"></div></dialog>
   <dialog id="encounterMedia" aria-labelledby="encounterMediaTitle">
     <h2 id="encounterMediaTitle">Encounter clip</h2>
-    <video id="encounterVideo" controls playsinline></video>
-    <button data-action="campaign:close-clip:">Return to encounter</button>
+    <video id="encounterVideo" playsinline preload="auto"></video>
+    <p id="encounterCaption" class="encounter-caption"></p>
+    <div class="actions">
+      <button id="encounterPlay" data-action="campaign:play-clip:" hidden>Play clip</button>
+      <button data-action="campaign:close-clip:">Skip to the choice</button>
+    </div>
   </dialog>
   <dialog id="settings" aria-labelledby="settingsTitle">
     <h2 id="settingsTitle">Village menu</h2>
@@ -77,6 +81,7 @@
       <button data-action="save">Save village</button>
       <button data-action="profiles">Profiles &amp; saves</button>
       <button data-action="export-session">Export current game</button>
+      <button data-action="toggle-clips" id="toggleClips">Encounter clips: on</button>
       <button data-action="restart">New story</button>
       <button data-action="checkpoint">First raid checkpoint</button>
       <button data-action="show-hints" id="showHints" hidden>Show tutorial hints</button>

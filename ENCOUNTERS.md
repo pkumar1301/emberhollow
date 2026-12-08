@@ -38,9 +38,9 @@ node tests/scripted_runs.mjs --seeds 50 --check
 
 The rule tests run every option of every encounter and check the save is still valid. The scripted campaigns fail if any encounter never appears, so an eligibility rule that can never be met is caught.
 
-## 3. Optional clip
+## 3. Clip, still and caption
 
-Put a video at `encounters/17.mp4`. The game shows **Play encounter clip** only when the file exists.
+Put the clip at `encounters/17.mp4` and its still at `encounters/17.jpg`, and add the one-sentence caption to `captions` in `campaign-events.js`. The clip plays once when the encounter opens; players can skip it, replay it, or switch clips off for text only. Never put a choice, cost, deadline, village name or troop count in a clip: those belong in the game text.
 
 ## Scheduling rules
 

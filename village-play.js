@@ -1043,12 +1043,16 @@ function openCampaign(pane) {
   selected = 'campaign';
   campaignPane = pane;
   render();
-  if (pane==='encounters' && village.campaign.event) CampaignView.discoverMedia(village.campaign.event.id);
+  if (pane==='encounters' && village.campaign.event && !village.campaign.event.clipShown) {
+    CampaignView.openingClip(village.campaign);
+    persistCampaign();
+  }
 }
 
 function campaignCommand(action) {
   const [,verb,key] = action.split(':');
   if (verb==='close-clip') return $('encounterMedia').close();
+  if (verb==='play-clip') { $('encounterPlay').hidden = true; return $('encounterVideo').play().catch(() => { $('encounterPlay').hidden = false; }); }
   const c = village.campaign;
   if (!c) return;
   if (verb==='pane') return openCampaign(key);
@@ -1089,6 +1093,11 @@ function command(action) {
   if (action === 'profiles') return showProfiles();
   if (action === 'close-profiles') return $('profiles').close();
   if (action.startsWith('profile-')) return profileAction(action);
+  if (action === 'toggle-clips') {
+    CampaignView.setClipsEnabled(!CampaignView.clipsEnabled());
+    $('toggleClips').textContent = `Encounter clips: ${CampaignView.clipsEnabled() ? 'on' : 'off (text only)'}`;
+    return note(CampaignView.clipsEnabled() ? 'Encounter clips will play when an encounter opens.' : 'Encounters will open as text only. Each encounter can still replay its clip.');
+  }
   if (action === 'export-session' && playMode === 'campaign') return exportProgress(activeProfile?.name ?? village.chiefName, currentProgress());
   if (action === 'closeMenu') return $('settings').close();
   if (/^story-[0-3]$/.test(action)) return showPrologue(Number(action.slice(-1)));
@@ -1314,6 +1323,7 @@ $('encounterMedia').addEventListener('close', () => {
   const video=$('encounterVideo');
   video.pause();video.removeAttribute('src');video.load();
 });
+$('toggleClips').textContent = `Encounter clips: ${CampaignView.clipsEnabled() ? 'on' : 'off (text only)'}`;
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden || !timer) return;
   stop();persistCampaign();render();

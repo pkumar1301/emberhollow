@@ -419,4 +419,8 @@ main:has(.battle-panel:not([hidden])) .battle-panel {
 .campaign-requirements { padding-inline-start: 20px; }
 #encounterAlert { border-color: var(--gold); }
 #encounterMedia { max-width: min(800px, calc(100vw - 32px)); }
-#encounterVideo { display: block; max-width: 100%; max-height: 70vh; margin: 8px 0; }
+#encounterVideo { display: block; width: 100%; max-height: 70vh; margin: 8px 0; background: #000; aspect-ratio: 16 / 9; }
+.encounter-caption { font-style: italic; margin: 4px 0 12px; }
+.encounter-still { margin: 0 0 10px; }
+.encounter-still img { display: block; width: 100%; max-height: 140px; border-radius: 6px; object-fit: cover; }
+.encounter-still figcaption { font-style: italic; font-size: .9em; margin-top: 4px; opacity: .85; }

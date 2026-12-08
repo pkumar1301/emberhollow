@@ -11,17 +11,34 @@ const CampaignEvents = (() => {
   const project = key => c => Campaign.order(c,'clue',key,1,{},1);
   const lostHarvest = key => c => c.effects.push({key,until:c.day+(key==='farm'?1:2)});
   const offer = (title,category,description,eligible,options,settings={}) => ({title,category,description,eligible,options,...settings});
+  const days = n => `${Math.round(n*10)/10} ${Math.round(n*10)/10===1?'day':'days'}`;
+  // Grain the Provisioner turns into rations at its current staffing (2 provisions from 3 grain per baker).
+  const bakeryGrain = c => Math.max(.1, (c.jobs.bakers ?? 0) * 3);
+  const grainAtRisk = c => Math.max(0, Math.min(6, c.stock.grain - 6*Campaign.rations(c)));
+  // Opening clips and their captions (encounters/NN.mp4 and encounters/NN.jpg). Text-only play shows the caption.
+  const captions = {
+    '01':'Two travellers wait at the gate with a single lantern.', '02':'A healer offers salve for the guardian’s injured wing.',
+    '03':'A neighbour leaves a patched sack of grain on the bakery bench.', '04':'A shepherd waits at the gate, with animals behind them in the mist.',
+    '05':'A traveller brings a copy of a seal seen on the east road.', '06':'An unidentified visitor leaves a folded bundle on the Altar.',
+    '07':'A fallen tree offers straight timber, if a worker can spare two days.', '08':'A loose stone exposes a clean seam in the old quarry face.',
+    '09':'Bright leaves grow in a patch under the wall.', '10':'A cart wheel sits half-submerged in the ford.',
+    '11':'Rain finds a split plank above the grain sacks.', '12':'A wagon stops where the track has slipped.',
+    '13':'Frost edges the grain at first light.', '14':'The guardian lowers its injured wing to rest.',
+    '15':'Something winged crosses the pass, unseen in full.', '16':'Three watch lamps burn. The fourth stays dark.'
+  };
   const roster = {
     '01': offer('Lanterns on the Road','people','Two travelers ask for shelter. They need two beds and add 0.30 provisions per day.',
-      c=>housing(c,2),[option('Welcome two refugees',c=>c.residents+=2,c=>spare(c,2))],{limit:2,days:3,easy:true}),
+      c=>housing(c,2),[option('Welcome two refugees',c=>c.residents+=2,c=>spare(c,2))],{limit:2,days:3,easy:true,
+        hold:'Without two free beds, the offer stays open until its deadline while housing is finished.'}),
     '02': offer('A Healer’s Bundle','people','A healer offers salve for the injured guardian.',
       c=>Campaign.livingDragon(c)&&c.dragon.health<Campaign.dragonMax(c),
       [option('Accept one salve',stock('salve',1)),option('Give 2 provisions for two salves',c=>{Campaign.pay(c,{food:2});Campaign.add(c,'salve',2);},has({food:2}))],{easy:true}),
-    '03': offer('The Spare Sack','people','A neighboring household can spare six grain for the Provisioner.',
+    '03': offer('The Spare Sack','people',c=>`A neighboring household can spare six grain for the Provisioner. At its current staffing, the Provisioner uses about ${Math.round(bakeryGrain(c))} grain a day, so the gift would last ${days(6/bakeryGrain(c))}.`,
       c=>Campaign.levelOf(c,'farm')&&c.stock.food<6*Campaign.rations(c),[option('Accept six grain',stock('grain',6))],{easy:true}),
     '04': offer('A Shepherd at the Gate','people','A shepherd offers to settle with two livestock. One bed and 0.15 provisions per day are needed.',
       c=>Campaign.levelOf(c,'pasture')&&housing(c,1),
-      [option('Welcome the shepherd',c=>{c.residents++;Campaign.add(c,'livestock',2);},c=>spare(c,1))],{easy:true}),
+      [option('Welcome the shepherd',c=>{c.residents++;Campaign.add(c,'livestock',2);},c=>spare(c,1))],{easy:true,
+        hold:'The shepherd arrives unassigned. Without a free bed, the offer stays open until its deadline.'}),
     '05': offer('The Traveler’s Seal','people','A traveler carries a copy of the old gate seal and remembers the east road.',
       c=>c.journal.includes(2),[option('Record the account in the journal',c=>c.journal.push('seal')),
         option('File the account for later',c=>c.journal.push('seal'))],{easy:true}),
@@ -34,21 +51,29 @@ const CampaignEvents = (() => {
       c=>Campaign.levelOf(c,'quarry')&&has({timber:2})(c),
       [option('Use 2 timber to brace the seam',reward('stone',6,1,0,{timber:2}),has({timber:2}))],{limit:2,easy:true}),
     '09': offer('Herbs Under the Wall','land','Send one worker for a day to gather four herbs.',
-      worker,[option('Send one worker to gather herbs',reward('herbs',4,1,1),worker)],{limit:2,easy:true}),
+      c=>c.level>=Campaign.buildings.herbGarden[1],[option('Send one worker to gather herbs',reward('herbs',4,1,1),worker)],{limit:2,easy:true,
+        hold:'If no worker is free, the offer stays open until its deadline.'}),
     '10': offer('A Cart in the Ford','land','Recovering the cart takes two days, one worker, and two provisions. Its tools yield two equipment.',
       c=>c.level>=3&&worker(c)&&c.stock.food>=2+4*Campaign.rations(c),
       [option('Recover the cart',reward('equipment',2,2,1,{food:2}),c=>worker(c)&&c.stock.food>=2+4*Campaign.rations(c))]),
-    '11': offer('Rain at the Granary','land','The roof is leaking. Up to six grain above the emergency reserve can be lost.',
+    '11': offer('Rain at the Granary','land',c=>`The roof is leaking. If nothing is done, ${Math.round(grainAtRisk(c)*10)/10} grain above the emergency reserve will be lost.`,
       c=>c.stock.grain>=6+6*Campaign.rations(c)&&(worker(c)||has({timber:2})(c)),
       [option('Patch the roof with 2 timber',spend({timber:2}),has({timber:2})),option('Send one worker for a day',c=>Campaign.order(c,'demobilize','granary',1,{},1),worker)],
-      {limit:2,days:1,miss:c=>{c.stock.grain-=Math.max(0,Math.min(6,c.stock.grain-6*Campaign.rations(c)));}}),
-    '12': offer('The Slipped Track','land','A washout could halve production at the woodcutters or quarry for two days.',
-      c=>Campaign.levelOf(c,'wood')&&Campaign.levelOf(c,'quarry')&&c.stock.timber>=8&&c.stock.stone>=8,
+      {limit:2,miss:c=>{c.stock.grain-=grainAtRisk(c);}}),
+    '12': offer('The Slipped Track','land','A washout on the track will halve the affected building’s production for the following two days unless it is cleared.',
+      c=>(Campaign.levelOf(c,'wood')||Campaign.levelOf(c,'quarry'))&&c.stock.timber>=8&&c.stock.stone>=8
+        &&!Object.values(c.buildings).some(b=>b.level&&b.health<50),
       [option('Brace the track with 2 timber',spend({timber:2}),has({timber:2})),option('Send one worker for a day',c=>Campaign.order(c,'demobilize','track',1,{},1),worker)],
-      {miss:(c,e)=>lostHarvest(e.target)(c),target:c=>Campaign.random(c.seed^0x5af4,c.eventDraws)<.5?'wood':'quarry'}),
-    '13': offer('Frost Before Dawn','land','The next grain harvest could fall by half. One worker can cover the crop.',
+      {miss:(c,e)=>lostHarvest(e.target)(c),target:c=>{
+        const built=['wood','quarry'].filter(k=>Campaign.levelOf(c,k));
+        return built.length===1?built[0]:Campaign.random(c.seed^0x5af4,c.eventDraws)<.5?'wood':'quarry';
+      }}),
+    '13': offer('Frost Before Dawn','land',c=>{
+        const harvest=(c.jobs.farmers??0)*2, food=c.stock.food/Math.max(.1,Campaign.rations(c));
+        return `Frost threatens the field. Uncovered, the next harvest falls by half, from about ${Math.round(harvest)} grain to ${Math.round(harvest/2)}. Provisions on hand cover ${days(food)} of rations. One worker can cover the crop for a day.`;
+      },
       c=>Campaign.levelOf(c,'farm')&&worker(c)&&c.stock.food>=2*Campaign.rations(c),
-      [option('Send a worker to cover the crop',c=>Campaign.order(c,'demobilize','farm',1,{},1),worker)],{days:1,miss:lostHarvest('farm')}),
+      [option('Send a worker to cover the crop',c=>Campaign.order(c,'demobilize','farm',1,{},1),worker)],{miss:lostHarvest('farm')}),
     '14': offer('A Quiet Roost','dragon','The wounded guardian can recover four health if the village gives it a day of quiet.',
       c=>Campaign.livingDragon(c)&&c.dragon.health<Campaign.dragonMax(c)&&Campaign.nextAttack(c)-c.day>=2,
       [option('Grant a day of rest',c=>{c.dragon.health=Math.min(Campaign.dragonMax(c),c.dragon.health+4);c.effects.push({key:'scout',until:c.day+1});},
@@ -117,5 +142,6 @@ const CampaignEvents = (() => {
   function canRecover(c) {
     return ['01','04'].includes(c.event?.id)&&spare(c,c.event.id==='01'?2:1);
   }
-  return { roster, journalEntries, tick, choose, canRecover };
+  const describe = (c, id) => { const d = roster[id]?.description; return typeof d === 'function' ? d(c, c.event) : d; };
+  return { roster, journalEntries, captions, describe, tick, choose, canRecover };
 })();

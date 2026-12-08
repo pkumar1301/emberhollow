@@ -119,11 +119,16 @@ const CampaignView = (() => {
       const e=c.event,h=e&&CampaignEvents.roster[e.id];
       let current='<p>No encounter is waiting for a decision.</p>';
       if(h){
-        current=card(h.title,`<p>${h.description}</p>`+count('Deadline',`Day ${e.due}`)
+        const caption=CampaignEvents.captions[e.id];
+        current=card(h.title,`<figure class="encounter-still"><img src="encounters/${e.id}.jpg" alt="" loading="lazy" onerror="this.remove()">`
+            +`<figcaption>${escapeText(caption??'')}</figcaption></figure>`
+          +`<p>${CampaignEvents.describe(c,e.id)}</p>`+(h.hold?`<p class="hint">${h.hold}</p>`:'')
+          +encounterStocks(c,h)
+          +count('Deadline',`Day ${e.due} · ${Math.max(0,e.due-c.day)} ${e.due-c.day===1?'day':'days'} left`)
           +(e.target?count('Affected building',escapeText(Campaign.buildings[e.target]?.[0]??e.target)):'')
           +`<div class="actions">${h.options.map((choice,i)=>b('event',i,choice.label,disabled(c)||!choice.enabled(c))).join('')}
           ${b('event','pass',h.miss?'Accept the consequence':'Pass on the encounter',disabled(c))}
-          ${media.has(e.id)?b('clip',e.id,'Play encounter clip'):''}</div>`);
+          ${b('clip',e.id,'Replay clip')}</div>`);
       }
       return current+(c.eventHistory.length?card('Encounter history',c.eventHistory.slice().reverse().map(h=>count(`Day ${h.day} · ${CampaignEvents.roster[h.id]?.title??'Encounter'}`,escapeText(h.result))).join('')):'');
     },
@@ -187,23 +192,44 @@ const CampaignView = (() => {
       defeat:'Defeat. The village can no longer continue. Review the ledger or restart from a milestone.',
     }[c.status]??'';
   }
-  const media=new Set();
-  async function discoverMedia(id){
-    if(media.has(id))return;
-    try{
-      const response=await fetch(`encounters/${id}.mp4`,{method:'HEAD'});
-      if(response.ok&&response.headers.get('content-type')?.startsWith('video/')){
-        media.add(id);
-        if(village.campaign?.event?.id===id&&selected==='campaign')render();
-      }
-    }catch { /* Encounters are always playable with text. */ }
+  // Current stocks for the resources an encounter's choices use (instructions §2.3: show stocks, exact cost, deadline).
+  const encounterKeys={'01':['food'],'02':['salve','food'],'03':['grain','food'],'04':['livestock','food'],'07':['timber'],'08':['timber','stone'],
+    '09':['herbs'],'10':['food','equipment'],'11':['grain','timber'],'12':['timber','stone'],'13':['grain','food'],'16':['timber']};
+  function encounterStocks(c,h){
+    const id=Object.keys(CampaignEvents.roster).find(k=>CampaignEvents.roster[k]===h);
+    const keys=encounterKeys[id]??[];
+    const beds=['01','04'].includes(id)?count('Free beds',Math.max(0,Campaign.beds(c)-c.residents)):'';
+    const workers=h.options.some(o=>o.label.toLowerCase().includes('worker'))?count('Free workers',Campaign.free(c)):'';
+    return beds+workers+keys.map(k=>count(Campaign.resources[k],fmtCampaign(c.stock[k]))).join('');
   }
+  // Encounter clips: played once when an encounter opens (unless the player chose text only), with Skip.
+  // Replays only on request. The offer itself is always text, in the Encounters pane.
+  const CLIPS_KEY='emberhollow.encounterClips';
+  function clipsEnabled(){ try { return localStorage.getItem(CLIPS_KEY)!=='off'; } catch { return true; } }
+  function setClipsEnabled(on){ try { localStorage.setItem(CLIPS_KEY,on?'on':'off'); } catch { /* storage blocked */ } }
   function clip(id){
-    if(!media.has(id)||!CampaignEvents.roster[id])return;
-    stop();const dialog=$('encounterMedia');
+    if(!CampaignEvents.roster[id])return false;
+    stop();
+    const dialog=$('encounterMedia'), video=$('encounterVideo');
     $('encounterMediaTitle').textContent=CampaignEvents.roster[id].title;
-    $('encounterVideo').src=`encounters/${id}.mp4`;
-    dialog.showModal();
+    $('encounterCaption').textContent=CampaignEvents.captions[id]??'';
+    $('encounterPlay').hidden=true;
+    video.hidden=false;
+    video.poster=`encounters/${id}.jpg`;
+    video.src=`encounters/${id}.mp4`;
+    video.onended=()=>dialog.close();
+    video.onerror=()=>{ video.hidden=true; };
+    if(!dialog.open)dialog.showModal();
+    // Browsers may block autoplay with sound until the player has clicked the page: then show a Play button.
+    video.play()?.catch(()=>{ $('encounterPlay').hidden=false; });
+    return true;
+  }
+  // Called when the day advance opens a new encounter. Plays its clip once; a reload never replays it.
+  function openingClip(c){
+    const e=c.event;
+    if(!e||e.clipShown)return false;
+    e.clipShown=true;
+    return clipsEnabled()&&clip(e.id);
   }
   function renderPane(c,pane){
     const tabs=Object.entries(names).map(([key,label])=>`<button data-action="campaign:pane:${key}" aria-pressed="${pane===key}">${label}${key==='encounters'&&c.event?' · New':''}</button>`).join('');
@@ -211,5 +237,5 @@ const CampaignView = (() => {
       +count('Village day',c.day)+(pane==='records'||c.status==='active'?'':`<p>${ending(c)}</p>`)
       +panels[pane](c);
   }
-  return { renderPane, discoverMedia, clip, names };
+  return { renderPane, clip, openingClip, clipsEnabled, setClipsEnabled, names };
 })();

@@ -53,6 +53,6 @@ GitHub Actions runs all four on every push, and the 200-seed battery nightly.
 
 ## Encounter clips
 
-Create an `encounters` directory alongside `index.html`. Use the two-digit IDs in the design brief, for example `encounters/01.mp4` for **Lanterns on the Road** and `encounters/16.mp4` for **Lamps Along the Ridge**. The game looks for the corresponding video when the encounter opens. It displays **Play encounter clip** only when the server returns a video. The text, decisions, deadlines and outcomes work without the clips.
+All 16 random encounters have an opening clip and a still in `encounters/` (`01.mp4` to `16.mp4`, `01.jpg` to `16.jpg`). When an encounter opens, the game pauses and plays its clip once, with **Skip to the choice**. The offer itself (stocks, cost, deadline, choices) is always text, in the Encounters pane, with the still, its caption and **Replay clip**. Reloading never replays a clip. **Menu → Encounter clips** switches to text only. The clips are used exactly as delivered.
 
 [Play Emberhollow on GitHub Pages](https://pkumar1301.github.io/emberhollow/)

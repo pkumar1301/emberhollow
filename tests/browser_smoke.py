@@ -77,6 +77,24 @@ def main():
             text = page.inner_text("#panel")
             check(f"campaign pane '{pane}' renders", len(text) > 40 and "undefined" not in text and "NaN" not in text, text[:120])
 
+        # Every encounter: the clip opens once with its caption, loads, can be skipped, and does not replay on its own.
+        for n in range(1, 17):
+            eid = f"{n:02d}"
+            page.evaluate(f"""() => {{ const c = village.campaign; c.event = {{ id: '{eid}', offered: c.day, due: c.day + 2, target: null }};
+              openCampaign('encounters'); }}""")
+            opened = page.evaluate("$('encounterMedia').open")
+            loaded = opened and page.wait_for_function("$('encounterVideo').readyState >= 2 || $('encounterVideo').hidden", timeout=15000) and page.evaluate("!$('encounterVideo').hidden")
+            caption = page.inner_text("#encounterCaption")
+            if opened:
+                page.click("text=Skip to the choice")
+            page.click("#panel .campaign-tabs button[data-action='campaign:pane:town']")
+            page.click("#panel .campaign-tabs button[data-action='campaign:pane:encounters']")
+            again = page.evaluate("$('encounterMedia').open")
+            offer = page.inner_text("#panel")
+            check(f"encounter {eid}: clip plays once, then the text offer", opened and loaded and caption and not again and "Deadline" in offer,
+                  f"opened={opened} loaded={loaded} caption={caption!r} replayed={again}")
+            page.evaluate("village.campaign.event = null")
+
         # Play days until a threat arrives, answering encounters as they open.
         for _ in range(120):
             state = page.evaluate("({ day: village.campaign.day, threat: village.campaign.threat, event: village.campaign.event, active: Campaign.active(village.campaign) })")

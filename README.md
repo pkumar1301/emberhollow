@@ -2,7 +2,7 @@
 
 **Status:** complete beta, ready for playtesting. Raids, the invasion countdown, three invasion waves and all 16 encounters (with their clips) work. Player accounts, online saves and leaderboards run on Vercel.
 
-**[Play Emberhollow on GitHub Pages](https://pkumar1301.github.io/emberhollow/)**
+**[Play Emberhollow](https://emberhollow-iota.vercel.app/)**
 
 ![The Emberhollow village backdrop used in the game](village-panorama.png)
 
@@ -90,4 +90,4 @@ Open http://127.0.0.1:8790/. Emailed codes are printed and listed at `/__dev/out
 
 All 16 random encounters have an opening clip and a still in `encounters/` (`01.mp4` to `16.mp4`, `01.jpg` to `16.jpg`). When an encounter opens, the game pauses and plays its clip once, with **Skip to the choice**. The offer itself (stocks, cost, deadline, choices) is always text, in the Encounters pane, with the still, its caption and **Replay clip**. Reloading never replays a clip. **Menu → Encounter clips** switches to text only. The clips are used exactly as delivered.
 
-[Play Emberhollow on GitHub Pages](https://pkumar1301.github.io/emberhollow/)
+[Play Emberhollow](https://emberhollow-iota.vercel.app/)

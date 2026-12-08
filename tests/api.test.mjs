@@ -113,6 +113,18 @@ test('results feed the three boards, by approach and period, keeping each player
   assert.equal((await result(a.token, { ...win(500), level: 3 })).status, 400);
 });
 
+test('keys are stored under the eh: prefix, and other games\' tokens are refused', async () => {
+  await signup('Prefix Check');
+  const keys = execSync(`redis-cli -p ${REDIS_PORT} --scan`).toString().trim().split('\n').filter(Boolean);
+  assert.ok(keys.length > 0);
+  assert.ok(keys.every(k => k.startsWith('eh:')), keys.filter(k => !k.startsWith('eh:')).join(', '));
+  // A token signed the way Jungle Soldier signs them (same secret, no game scope).
+  const crypto = await import('node:crypto');
+  const payload = Buffer.from('prefix check').toString('base64url') + '.' + (Math.floor(Date.now() / 1000) + 3600);
+  const foreign = payload + '.' + crypto.createHmac('sha256', 'test-secret-0123456789').update(payload).digest('base64url');
+  assert.equal((await call('save', { token: foreign })).status, 401);
+});
+
 test('feedback is stored and readable only with the admin key', async () => {
   const sent = await call('feedback', { method: 'POST', body: { message: 'The frost clip is lovely.', rating: 5, context: 'Level 2 · Day 90' } });
   assert.equal(sent.status, 200);

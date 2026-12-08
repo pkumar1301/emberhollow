@@ -22,14 +22,24 @@ async function call(path, body) {
   if (!r.ok || !data) throw new Error('Redis error ' + r.status + ': ' + JSON.stringify(data));
   return data;
 }
+// Every key is stored under this prefix, so Emberhollow can share one Redis database with other games
+// (the free Upstash plan allows one database). Every command used here takes its key as the first
+// argument, except DEL, which may take several.
+export const KEY_PREFIX = process.env.KEY_PREFIX ?? 'eh:';
+export function prefixed(cmd) {
+  const c = cmd.map(String);
+  if (c[0].toUpperCase() === 'DEL') return [c[0], ...c.slice(1).map(k => KEY_PREFIX + k)];
+  if (c.length > 1) c[1] = KEY_PREFIX + c[1];
+  return c;
+}
 export async function redis(...cmd) {
-  const d = await call('', cmd.map(String));
+  const d = await call('', prefixed(cmd));
   if (d.error) throw new Error('Redis: ' + d.error);
   return d.result;
 }
 export async function pipeline(cmds) {
   if (!cmds.length) return [];
-  const d = await call('/pipeline', cmds.map(c => c.map(String)));
+  const d = await call('/pipeline', cmds.map(prefixed));
   return d.map(x => { if (x.error) throw new Error('Redis: ' + x.error); return x.result; });
 }
 
@@ -84,16 +94,19 @@ function sign(text) {
   return crypto.createHmac('sha256', SECRET).update(text).digest('base64url');
 }
 export const hmac = text => sign(text);
+// Tokens are signed for this game only (TOKEN_SCOPE), so a sign-in from another game that happens to use
+// the same SESSION_SECRET is never accepted here.
+const TOKEN_SCOPE = 'emberhollow:';
 export function makeToken(key) {
   const payload = Buffer.from(key).toString('base64url') + '.' + (Math.floor(Date.now() / 1000) + 90 * 86400);
-  return payload + '.' + sign(payload);
+  return payload + '.' + sign(TOKEN_SCOPE + payload);
 }
 export function auth(req) {
   const m = String(req.headers.authorization || '').match(/^Bearer (.+)$/);
   const parts = m ? m[1].split('.') : [];
   if (parts.length !== 3) throw new HttpError(401, 'Please sign in again.');
   const payload = parts[0] + '.' + parts[1];
-  const good = Buffer.from(sign(payload)), given = Buffer.from(parts[2]);
+  const good = Buffer.from(sign(TOKEN_SCOPE + payload)), given = Buffer.from(parts[2]);
   if (good.length !== given.length || !crypto.timingSafeEqual(good, given) || +parts[1] < Date.now() / 1000) throw new HttpError(401, 'Please sign in again.');
   return Buffer.from(parts[0], 'base64url').toString();
 }

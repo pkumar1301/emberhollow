@@ -70,7 +70,7 @@ Results come from the player's browser, so a determined cheater could post a fal
 
 ### Vercel setup
 
-1. Connect **Upstash Redis** from the Vercel Marketplace (Storage tab) to the `emberhollow` project. It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+1. Connect **Upstash Redis** from the Vercel Marketplace (Storage tab) to the `emberhollow` project. It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`. The free plan allows one database, so Emberhollow can share Jungle Soldier's: every Emberhollow key starts with `eh:` and its sign-ins are signed for Emberhollow only, so the two games' accounts, saves and leaderboards stay separate.
 2. Add environment variables (Production and Preview):
    - `SESSION_SECRET`: a long random string (32+ characters). Changing it signs everyone out.
    - `ADMIN_KEY`: a password of 12+ characters for `/admin.html`.

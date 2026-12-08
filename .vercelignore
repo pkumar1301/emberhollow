@@ -1,0 +1,5 @@
+# Not deployed: tests, local dev server, CI and authoring notes.
+tests/
+dev/
+.github/
+ENCOUNTERS.md

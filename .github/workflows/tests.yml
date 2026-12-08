@@ -23,6 +23,10 @@ jobs:
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
       - name: Campaign rules (Node)
         run: node --test tests/campaign.test.mjs
+      - name: Install Redis (for the API tests)
+        run: sudo apt-get update -q && sudo apt-get install -y -q redis-server
+      - name: Accounts, saves, leaderboards and feedback (API)
+        run: node --test tests/api.test.mjs
       - name: Scripted full campaigns (quick)
         if: github.event_name != 'schedule'
         run: node tests/scripted_runs.mjs --seeds 20 --check
@@ -37,6 +41,12 @@ jobs:
         env:
           PYODIDE: "1"
         run: python3 tests/browser_smoke.py
+      - name: Online browser checks (local server and Redis)
+        run: |
+          redis-server --port 6390 --daemonize yes --save ""
+          SESSION_SECRET=ci-secret-0123456789 ADMIN_KEY=ci-admin-key-1 MAIL_DEV_LOG=1 node dev/server.mjs &
+          sleep 2
+          python3 tests/online_smoke.py
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('scripted-results.json') != ''
         with:

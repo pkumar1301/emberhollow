@@ -48,8 +48,8 @@ const Online = (() => {
   function saved(profile, manual) {
     if (!signedInProfile(profile)) return;
     setCloud({ ...cloud(), pending: true });
-    clearTimeout(pushTimer);
-    if (manual) push(); else pushTimer = setTimeout(push, 15000);
+    // At most one online save a minute while playing (the free database allows about 500,000 commands a month).
+    if (manual) { clearTimeout(pushTimer); pushTimer = null; push(); } else if (!pushTimer) pushTimer = setTimeout(() => { pushTimer = null; push(); }, 60000);
   }
   async function push(force = false) {
     if (!account || conflict && !force) return false;

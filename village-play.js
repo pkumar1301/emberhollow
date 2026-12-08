@@ -1107,6 +1107,16 @@ function command(action) {
   if (action === 'export-session' && playMode === 'campaign') return exportProgress(activeProfile?.name ?? village.chiefName, currentProgress());
   if (action === 'closeMenu') return $('settings').close();
   if (/^story-[0-3]$/.test(action)) return showPrologue(Number(action.slice(-1)));
+  if (action.startsWith('title-tab:')) return showTitle(action.split(':')[1]);
+  if (action === 'title') return showTitle();
+  if (action === 'title-guest') return showPrologue(0);
+  if (action === 'title-signout') return Online.signOut();
+  if (action === 'account-code') return Online.openAccount('code');
+  if (action === 'title-restart') {
+    if (!confirm('Start a new story? Your current village will be replaced, online too. Export a backup first if you want to keep it.')) return;
+    activeProfile = VillageSaves.read(Online.profileId());
+    return showPrologue(0);
+  }
   if (action === 'return-memory') {
     $('story').close();
     return open('hall');
@@ -1336,6 +1346,7 @@ $('toggleClips').textContent = `Encounter clips: ${CampaignView.clipsEnabled() ?
 // Online accounts, saves, leaderboards and feedback (online.js). The game plays the same without them.
 Online.init({
   stop, render, note, village: () => village, persist: () => persistCampaign(),
+  signedInChanged: () => { if ($('story').open && $('story').dataset.scene === 'title') showTitle(); },
   validate: progress => VillageSaves.validateProgress(progress),
   readProfile: id => { try { return VillageSaves.read(id); } catch { return null; } },
   // Writes the browser copy of the account's village. If it is the profile being played, keep playing it.
@@ -1357,5 +1368,10 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden || !timer) return;
   stop();persistCampaign();render();
 });
+document.addEventListener('submit', event => {
+  if (event.target.id !== 'titleAuth') return;
+  event.preventDefault();
+  submitTitleAuth(event.target);
+});
 render();
-showPrologue();
+showTitle();

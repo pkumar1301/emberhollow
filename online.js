@@ -114,6 +114,7 @@ const Online = (() => {
     }
     renderAccount();
     hooks.note(note);
+    hooks.signedInChanged?.();
     reportPending();
   }
   function expire() {
@@ -126,6 +127,7 @@ const Online = (() => {
     await push();
     setToken(null); account = null; conflict = null; writeLocal(ACCOUNT_KEY, null);
     renderAccount(); hooks.render();
+    hooks.signedInChanged?.();
     hooks.note('Signed out. Your village stays in this browser, and online.');
   }
 
@@ -198,11 +200,35 @@ const Online = (() => {
     if (!account.email && later) $('acctEmailLine').append(link('Add one', () => { writeLocal(PROMPT_KEY, null); renderAccount(); }));
     $('pwSummary').textContent = account.hasPassword ? 'Change password' : 'Set a password (optional)';
   }
-  function openAccount() {
+  function openAccount(startMode) {
     hooks.stop();
     flash('');
-    renderAccount();
+    if (startMode && !account) setMode(startMode); else renderAccount();
     $('account').showModal();
+  }
+
+  // Used by the title screen's own sign-in card. Resolve with a message for the card, or reject with an Error.
+  async function signIn(name, password) {
+    const r = await api('account', { method: 'POST', body: { action: 'login', name, password }, auth: false });
+    setToken(r.token);
+    await afterSignIn(r);
+    return r;
+  }
+  async function signUp(name, password, email) {
+    const r = await api('account', { method: 'POST', body: { action: 'signup', name, password, email }, auth: false });
+    if (r.codeSent) {
+      // Email-only account: finish with the emailed code in the account dialog.
+      mode = 'code'; codeStep = { email, signup: true };
+      $('codeEmail').value = email;
+      $('acctHint').textContent = `We sent a 6-digit code to ${r.email}. Enter it to create ${name}. Check spam too.`;
+      openAccount();
+      $('codeInput').focus();
+      return r;
+    }
+    setToken(r.token);
+    await afterSignIn(r);
+    if (email && r.emailSent) linkStep = { email, masked: r.email || email };
+    return r;
   }
 
   async function submitAccount(e) {
@@ -402,7 +428,7 @@ const Online = (() => {
   }
 
   return {
-    init, api, saved, push, reportResult, openAccount, openLeaderboard, openFeedback, renderAccount, formatValue,
+    init, api, saved, push, reportResult, openAccount, openLeaderboard, openFeedback, renderAccount, formatValue, signIn, signUp, signOut,
     profileId, signedIn: () => !!account, name: () => account?.name ?? null
   };
 })();

@@ -51,7 +51,11 @@ def main():
 
         page.goto(url)
         page.wait_for_selector("#story[open]")
-        check("prologue opens", "PROLOGUE" in page.inner_text("#storyContent"))
+        check("title screen opens with sign-in and guest play", page.is_visible("#titleAuth") and page.is_visible("button[data-action='title-guest']"))
+        page.click("button[data-action='title-tab:signup']")
+        check("create-account tab shows the email field", page.is_visible("#titleAuth input[name=email]"))
+        page.click("button[data-action='title-guest']")
+        check("Play as a guest opens the prologue", "PROLOGUE" in page.inner_text("#storyContent"))
         check("speed options are 1x, 2x and 3x", page.eval_on_selector_all("#speed option", "o => o.map(x => x.value)") == ["1", "2", "3"])
 
         page.click("text=Skip to naming")

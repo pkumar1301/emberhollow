@@ -890,6 +890,7 @@ function persistCampaign(manual = false) {
     activeProfile = VillageSaves.save(activeProfile, progress);
     lastSavedProgress = serialized;
     saveIssue = '';
+    Online.saved(activeProfile, manual);
     if (manual) $('menuStatus').textContent = `Saved to ${activeProfile.name} · Day ${village.day}.`;
     return true;
   } catch (error) {
@@ -1002,6 +1003,7 @@ function profileAction(action) {
 function syncCampaign() {
   village.day = village.campaign.day;
   persistCampaign();
+  if (village.campaign.status !== 'active') Online.reportResult(village);
 }
 
 let resolvingBattle = false;
@@ -1093,6 +1095,10 @@ function command(action) {
   if (action === 'profiles') return showProfiles();
   if (action === 'close-profiles') return $('profiles').close();
   if (action.startsWith('profile-')) return profileAction(action);
+  if (action === 'account') { if ($('settings').open) $('settings').close(); return Online.openAccount(); }
+  if (action === 'leaderboard') { if ($('settings').open) $('settings').close(); return Online.openLeaderboard(); }
+  if (action === 'feedback') { if ($('settings').open) $('settings').close(); return Online.openFeedback(); }
+  if (action.startsWith('close-dialog:')) return $(action.split(':')[1])?.close();
   if (action === 'toggle-clips') {
     CampaignView.setClipsEnabled(!CampaignView.clipsEnabled());
     $('toggleClips').textContent = `Encounter clips: ${CampaignView.clipsEnabled() ? 'on' : 'off (text only)'}`;
@@ -1231,7 +1237,7 @@ document.addEventListener('click', event => {
   }
 });
 document.addEventListener('keydown', event => {
-  if ($('settings').open || $('story').open || $('profiles').open || $('encounterMedia').open) return;
+  if (['settings', 'story', 'profiles', 'encounterMedia', 'account', 'leaderboard', 'feedback'].some(id => $(id).open)) return;
   if (event.key === 'Escape' && selected) {
     open(null);
     $('overview').focus();
@@ -1302,7 +1308,9 @@ $('story').addEventListener('submit', event => {
   if (activeProfile?.progress && !window.confirm(`Replace the saved village in ${activeProfile.name} with a new story?`)) return;
   if (!activeProfile) {
     try {
-      activeProfile = VillageSaves.create(chief);
+      // Signed in: the new village belongs to the account (and saves online).
+      activeProfile = Online.signedIn() ? VillageSaves.read(Online.profileId()) ?? VillageSaves.put(Online.profileId(), Online.name(), null)
+        : VillageSaves.create(chief);
     } catch {
       saveIssue = 'Browser storage is unavailable. You can export this game from the village menu.';
     }
@@ -1324,6 +1332,27 @@ $('encounterMedia').addEventListener('close', () => {
   video.pause();video.removeAttribute('src');video.load();
 });
 $('toggleClips').textContent = `Encounter clips: ${CampaignView.clipsEnabled() ? 'on' : 'off (text only)'}`;
+
+// Online accounts, saves, leaderboards and feedback (online.js). The game plays the same without them.
+Online.init({
+  stop, render, note, village: () => village, persist: () => persistCampaign(),
+  validate: progress => VillageSaves.validateProgress(progress),
+  readProfile: id => { try { return VillageSaves.read(id); } catch { return null; } },
+  // Writes the browser copy of the account's village. If it is the profile being played, keep playing it.
+  writeProfile: (id, name, progress) => {
+    const profile = VillageSaves.put(id, name, progress);
+    if (activeProfile?.id === id) activeProfile = profile;
+    return profile;
+  },
+  // The game in progress, if any, as a save (used to give a new account the village being played).
+  current: () => playMode === 'campaign' && (village.opening || village.campaign) ? JSON.parse(JSON.stringify(currentProgress())) : null,
+  // Switch to the account's profile. keep: the village on screen is already this progress, so just relink it.
+  open: (profile, progress, keep = false) => {
+    if (keep) { activeProfile = profile; lastSavedProgress = JSON.stringify(currentProgress()); saveIssue = ''; return render(); }
+    if (activeProfile?.id !== profile.id && !mayLeaveCampaign()) return;
+    useProfile(profile, progress);
+  }
+});
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden || !timer) return;
   stop();persistCampaign();render();

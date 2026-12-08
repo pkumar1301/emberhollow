@@ -42,7 +42,7 @@ function showPrologue(step = 0) {
     const [title, passage] = STORY_SCENES[step];
     content.innerHTML = `<small>PROLOGUE · ${step + 1}/3</small><h2 id="storyTitle">${title}</h2>
       <p>${passage}</p><div class="actions">${button(`story-${step + 1}`, 'Continue')}
-      ${button('story-3', 'Skip to naming')}${button('profiles', 'Profiles &amp; saves')}
+      ${button('story-3', 'Skip to naming')}${button('profiles', 'Profiles &amp; saves')}${Online.signedIn() ? '' : button('account', 'Sign in')}
       ${button('checkpoint', 'First raid checkpoint')}</div><p id="storyStatus" role="status"></p>`;
   } else {
     content.innerHTML = `<small>THE LAST HEARTH</small><h2 id="storyTitle">Name your settlement</h2>
@@ -52,8 +52,8 @@ function showPrologue(step = 0) {
         <label>Village name <input name="village" maxlength="32" required value="${DEFAULT_VILLAGE_NAME}"></label>
         <button type="submit">Take charge</button>
       </form>
-      <div class="actions">${button('profiles', 'Profiles &amp; saves')}</div>
-      <p>${activeProfile ? `Profile: ${escapeText(activeProfile.name)}` : 'Your chief name will also label your browser profile.'}</p>`;
+      <div class="actions">${button('profiles', 'Profiles &amp; saves')}${Online.signedIn() ? '' : button('account', 'Sign in')}</div>
+      <p>${activeProfile ? `Profile: ${escapeText(activeProfile.name)}` : Online.signedIn() ? `Signed in as ${escapeText(Online.name())}. This village will save to your account.` : 'Your chief name will also label your browser profile. Sign in to save it online and post to the leaderboard.'}</p>`;
   }
   if (!dialog.open) dialog.showModal();
 }

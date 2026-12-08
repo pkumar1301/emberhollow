@@ -1,6 +1,6 @@
 # Emberhollow · The Last Hearth
 
-**Status:** playable through Level 4, in progress. Raids, the invasion countdown and three invasion waves work; encounters are still being added.
+**Status:** complete beta, ready for playtesting. Raids, the invasion countdown, three invasion waves and all 16 encounters (with their clips) work. Player accounts, online saves and leaderboards run on Vercel.
 
 **[Play Emberhollow on GitHub Pages](https://pkumar1301.github.io/emberhollow/)**
 
@@ -8,7 +8,7 @@
 
 *The village art the game is played over. An in-game screenshot is still to come.*
 
-A fantasy village strategy game in the browser. Today you can rebuild the settlement, survive the opening raid, grow the village to Level 4 and fight off a three-wave invasion, with profiles and autosaves. Next: more encounters.
+A fantasy village strategy game in the browser. Today you can rebuild the settlement, survive the opening raid, grow the village to Level 4 and fight off a three-wave invasion, with profiles and autosaves, or sign in to save online and post to the leaderboard.
 
 ## How I built this
 
@@ -47,9 +47,44 @@ python3 -m unittest discover -s tests -p "test_*.py"   # engine pin, battle adap
 node --test tests/campaign.test.mjs                     # campaign rules and every encounter option
 node tests/scripted_runs.mjs --seeds 200 --check        # scripted full campaigns: win rates, pacing, errors
 python3 tests/browser_smoke.py                          # browser checks; PYODIDE=1 adds the engine steps (needs internet)
+node --test tests/api.test.mjs                          # accounts, saves, leaderboards, feedback (needs redis-server)
+python3 tests/online_smoke.py                           # online browser checks (needs the local server running)
 ```
 
-GitHub Actions runs all four on every push, and the 200-seed battery nightly.
+GitHub Actions runs all of these on every push, and the 200-seed battery nightly.
+
+## Accounts, online saves and leaderboards
+
+On Vercel the game has player accounts, online saves, three leaderboards and a feedback form. Everything else works without them, and guests keep browser profiles.
+
+- **Accounts:** an avatar name (3–18 characters, unique, not case-sensitive, checked against offensive words in English, Hindi, Spanish, German and French) with a password, an email, or both. An email allows sign-in with a 6-digit emailed code and recovers a forgotten password.
+- **Online saves:** a signed-in player's village saves online as well as in the browser, so a campaign can continue on another computer. If an older session tries to save over newer progress from another device, it is stopped and the player chooses which village to keep.
+- **Leaderboards** (top 25 plus your own rank; this week, month, year and all time, UTC; all approaches or Dragon, Military or Hybrid):
+  - *Victory score*: 10,000 for the win, + 20 per point of Town Center health, + 25 per resident and soldier alive (up to 200), + 500 if the guardian fought the final wave, + 5 per day under Day 700.
+  - *Fastest victory*: the village day the third wave was beaten.
+  - *Furthest reached*: lost villages, by stage (Level 2, 3, 4, then waves beaten) and days survived.
+  - The approach comes from the village: Dragon (never 6+ soldiers), Military (6+ soldiers, guardian below Level 2 or absent at the end), Hybrid (6+ soldiers and a Level 2+ guardian that fought to the end).
+- **Feedback:** stored online; read it at `/admin.html` with the `ADMIN_KEY`.
+
+Results come from the player's browser, so a determined cheater could post a false result: the server only checks ranges and rate limits.
+
+### Vercel setup
+
+1. Connect **Upstash Redis** from the Vercel Marketplace (Storage tab) to the `emberhollow` project. It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+2. Add environment variables (Production and Preview):
+   - `SESSION_SECRET`: a long random string (32+ characters). Changing it signs everyone out.
+   - `ADMIN_KEY`: a password of 12+ characters for `/admin.html`.
+   - Optional, for emailed codes: `RESEND_API_KEY` or `BREVO_API_KEY`, and `MAIL_FROM` (for example `Emberhollow <codes@yourdomain.com>`).
+3. Redeploy.
+
+### Local server
+
+```
+redis-server --port 6390 --daemonize yes --save ""
+SESSION_SECRET=dev-secret-1234567890 ADMIN_KEY=dev-admin-key-1 MAIL_DEV_LOG=1 node dev/server.mjs
+```
+
+Open http://127.0.0.1:8790/. Emailed codes are printed and listed at `/__dev/outbox`.
 
 ## Encounter clips
 

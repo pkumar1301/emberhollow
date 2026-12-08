@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 scripted-results.json
+
+# Local dev
+.env*
+dump.rdb

@@ -83,6 +83,7 @@ const Campaign = (() => {
     if (!c || typeof c !== 'object') return c;
     c.bolts ??= 0; c.reinforced ??= false; c.kitShare ??= 0; c.invasionType ??= null; c.invasionKnown ??= false;
     c.flyRaids ??= 0; c.l2Grace ??= false; c.battles ??= c.reports?.length ?? 0;
+    c.peakTroops ??= Object.values(c.army ?? {}).reduce((n, u) => n + u.length, 0);
     if (c.dragon) c.dragon.buffUntil ??= 0;
     if (c.status === 'stall') c.status = 'active';
     if (c.level === 4 && c.wave === 0 && c.invasionAt !== null && c.raidAt === null && c.invasionAt - c.day > raidStop + raidGaps[3])
@@ -110,7 +111,8 @@ const Campaign = (() => {
       threat: null, raidAt: v.day + raidGaps[1], raidCount: 0, wave: 0, invasionAt: null,
       event: null, eventAt: v.day + 5, eventDraws: 0, eventHistory: [], effects: [], checkpoints: {},
       demand: null, demandAt: v.day + 10, departure: false, journal: [2], repairDiscount: 0, status: 'active',
-      bolts: 0, reinforced: false, kitShare: 0, invasionType: null, invasionKnown: false, flyRaids: 0, l2Grace: true, battles: 0
+      bolts: 0, reinforced: false, kitShare: 0, invasionType: null, invasionKnown: false, flyRaids: 0, l2Grace: true, battles: 0,
+      peakTroops: 0
     };
     c.dragon.buffUntil = 0;
     for (const key of ['farmers', 'bakers', 'woodcutters', 'quarrymen']) c.jobs[key] = v[key] ?? 0;
@@ -625,6 +627,15 @@ const Campaign = (() => {
     };
   }
 
+  // What a finished campaign posts to the leaderboard (api/result.js works out the score and approach).
+  function resultSummary(c) {
+    if (c.status!=='victory' && c.status!=='defeat') return null;
+    const last=c.reports.at(-1);
+    return { seed:c.seed>>>0, status:c.status, day:c.day, level:c.level, wave:c.wave, hallHealth:Math.max(0,Math.min(100,c.buildings.hall.health)),
+      residents:Math.max(0,c.residents-troops(c)), troops:troops(c), peakTroops:Math.max(c.peakTroops??0,troops(c)),
+      dragonLevel:c.dragon.level??0, guardianFought:!!last?.guardian };
+  }
+
   function applyBattle(c, r) {
     const t=c.threat;
     if (!t || c.status!=='active') return false;
@@ -632,8 +643,9 @@ const Campaign = (() => {
     const report={day:c.day,wave:t.wave,type:t.type,field:r.enemy,boss:r.boss,wallBefore:levelOf(c,'wall')?wall.health:0,
       hallBefore:hall.health,guardianBefore:c.dragon.health,rounds:r.rounds,casualties:emptyMap(troopTypes),repairs:[],plunder:{},
       outcome:'repelled',engine:r.engine,duel:r.duel??null,counter:r.counter??null,kitRight:r.kitRight??null,
-      levelsLost:r.levelsLost,deadlock:r.deadlock??null,cause:r.cause??null,boltsBefore:c.bolts};
+      levelsLost:r.levelsLost,deadlock:r.deadlock??null,cause:r.cause??null,boltsBefore:c.bolts,guardian:livingDragon(c)};
     c.battles++;
+    c.peakTroops=Math.max(c.peakTroops,troops(c));
     for (const [key,n] of Object.entries(r.casualties)) {
       const lost=Math.min(n,c.army[key].length);
       c.army[key].splice(c.army[key].length-lost,lost); c.residents-=lost; report.casualties[key]=lost;
@@ -730,7 +742,7 @@ const Campaign = (() => {
     return isPoint || obj(c.checkpoints)&&Object.keys(c.checkpoints).every(l=>['2','3','4'].includes(l)&&validate(c.checkpoints[l],true));
   }
 
-  return { start, normalize, battleSnapshot, applyBattle, expectedStrength, departureRisk, departureDamage, canMakeBolts, canReinforce,
+  return { start, normalize, battleSnapshot, applyBattle, resultSummary, expectedStrength, departureRisk, departureDamage, canMakeBolts, canReinforce,
     kitShares, boltBatch, reinforceCost, invasionTypes, typeNames, counters, specialtyEffects, veterancy, hasHero, resources, jobs, buildings, troopTypes, equipment, advancement, stories, blessings, categories, traits,
     canBuild, canRepair, canTrain, canRecruit, canSummon, canAdvance, buildCost, repairCost, gearCost, gearCap, summonCost, requirements,
     troops, beds, free, garrison, militaryLoad, levelOf, labelCost, livingDragon, dragonMax, nextAttack, queued, active,

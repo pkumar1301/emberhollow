@@ -127,5 +127,12 @@ const VillageSaves = (() => {
     return write(makeProfile(name ? `${name} (imported)` : 'Imported village', progress));
   }
 
-  return { list, read, create: name => write(makeProfile(name)), save, validateProgress, encode, importBackup };
+  // The browser copy of a signed-in account's village (id 'account-<key>'). Replaces any earlier copy.
+  function put(id, name, progress) {
+    const profile = makeProfile(name, progress, id);
+    if (progress) profile.savedAt = new Date().toISOString();
+    return write(profile);
+  }
+
+  return { list, read, create: name => write(makeProfile(name)), save, put, validateProgress, encode, importBackup };
 })();

@@ -34,10 +34,28 @@ function escapeText(value) {
   return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }
 
-function showPrologue(step = 0) {
+// The prologue film plays first on a new story; when it ends the player names the village.
+// The illustrated panels remain as a read-it-instead option and as the fallback if the film cannot play.
+function showPrologue(step = 'video') {
   const dialog = $('story');
   dialog.dataset.scene = String(step);
   const content = $('storyContent');
+  if (step === 'video') {
+    content.innerHTML = `<small>PROLOGUE</small><h2 id="storyTitle">The Last Hearth</h2>
+      <video id="prologueVideo" src="prologue.mp4" controls playsinline preload="auto" aria-label="The Last Hearth prologue"></video>
+      <div class="actions">${button('story-3', 'Skip to naming')}${button('story-0', 'Read the illustrated prologue instead')}${button('title', 'Back to the title screen')}</div>
+      <p id="storyStatus" role="status"></p>`;
+    const video = $('prologueVideo'), status = $('storyStatus');
+    video.addEventListener('ended', () => showPrologue(3), { once: true });
+    video.addEventListener('error', () => {
+      video.hidden = true;
+      status.textContent = 'The prologue film could not load. Read the illustrated prologue or skip to naming.';
+    }, { once: true });
+    if (!dialog.open) dialog.showModal();
+    // The player has just clicked, so the film can usually start with sound; if the browser blocks it, the controls stay.
+    video.play()?.catch(() => { status.textContent = 'Press play to watch the prologue.'; });
+    return;
+  }
   if (step < STORY_SCENES.length) {
     const [title, passage] = STORY_SCENES[step];
     content.innerHTML = `<small>PROLOGUE · ${step + 1}/3</small><h2 id="storyTitle">${title}</h2>

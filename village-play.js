@@ -1109,13 +1109,13 @@ function command(action) {
   if (/^story-[0-3]$/.test(action)) return showPrologue(Number(action.slice(-1)));
   if (action.startsWith('title-tab:')) return showTitle(action.split(':')[1]);
   if (action === 'title') return showTitle();
-  if (action === 'title-guest') return showPrologue(0);
+  if (action === 'title-guest') return showPrologue();
   if (action === 'title-signout') return Online.signOut();
   if (action === 'account-code') return Online.openAccount('code');
   if (action === 'title-restart') {
     if (!confirm('Start a new story? Your current village will be replaced, online too. Export a backup first if you want to keep it.')) return;
     activeProfile = VillageSaves.read(Online.profileId());
-    return showPrologue(0);
+    return showPrologue();
   }
   if (action === 'return-memory') {
     $('story').close();

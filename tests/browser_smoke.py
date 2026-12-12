@@ -55,7 +55,9 @@ def main():
         page.click("button[data-action='title-tab:signup']")
         check("create-account tab shows the email field", page.is_visible("#titleAuth input[name=email]"))
         page.click("button[data-action='title-guest']")
-        check("Play as a guest opens the prologue", "PROLOGUE" in page.inner_text("#storyContent"))
+        check("Play as a guest opens the prologue film", page.is_visible("#prologueVideo") and page.evaluate("$('prologueVideo').readyState >= 1 || new Promise(r => $('prologueVideo').addEventListener('loadedmetadata', () => r(true), { once: true }))"))
+        page.click("text=Read the illustrated prologue instead")
+        check("the illustrated prologue is still available", "PROLOGUE · 1/3" in page.inner_text("#storyContent"))
         check("speed options are 1x, 2x and 3x", page.eval_on_selector_all("#speed option", "o => o.map(x => x.value)") == ["1", "2", "3"])
 
         page.click("text=Skip to naming")
